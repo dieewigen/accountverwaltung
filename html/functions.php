@@ -1,4 +1,31 @@
 <?php
+
+function getClientIp(): string
+{
+    // REMOTE_ADDR kann fehlen, leer oder kein String sein
+    $rawRemote = $_SERVER['REMOTE_ADDR'] ?? '';
+    $remoteAddr = is_string($rawRemote) ? trim($rawRemote) : '';
+    $validRemote = $remoteAddr !== '' && filter_var($remoteAddr, FILTER_VALIDATE_IP) !== false;
+
+    // Nur bei privater REMOTE_ADDR auf HTTP_X_FORWARDED_FOR prüfen
+    $isPrivateRemote = $validRemote
+        && filter_var($remoteAddr, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE) === false;
+
+    $rawForwarded = $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '';
+    $forwardedHeader = is_string($rawForwarded) ? trim($rawForwarded) : '';
+
+    if ($isPrivateRemote && $forwardedHeader !== '') {
+        foreach (explode(',', $forwardedHeader) as $candidate) {
+            $candidate = trim($candidate);
+            if ($candidate !== '' && filter_var($candidate, FILTER_VALIDATE_IP) !== false) {
+                return $candidate;
+            }
+        }
+    }
+
+    return $validRemote ? $remoteAddr : '0.0.0.0';
+}
+
 function loginPerCookie(){
     $sql = "SELECT * FROM ls_user WHERE	loginname = ? OR reg_mail = ?;";
     $result = mysqli_execute_query($GLOBALS['dbi'], $sql, [$_COOKIE["cuser"], $_COOKIE["cuser"]]);
@@ -57,8 +84,8 @@ function loginPerCookie(){
 function doPost($uri,$postdata,$host){
 
 	error_reporting(E_ALL);
-    //echo "https://$host/$uri?$postdata";
-    $ch = curl_init("https://$host/$uri?$postdata");
+    //echo "https://$host$uri?$postdata";
+    $ch = curl_init("https://$host$uri?$postdata");
     //curl_setopt($ch, CURLOPT_CUSTOMREQUEST, "POST");
     //curl_setopt($ch, CURLOPT_POSTREDIR, 3);
     curl_setopt($ch, CURLOPT_FOLLOWLOCATION, true);
@@ -95,7 +122,7 @@ function besuch_zaehlen(string $seite, string $quelle = '', string $kampagne = '
     if ($browser === '' || preg_match('/bot|crawl|spider|slurp|fetch|preview|monitor|scan|curl|wget|python|java|php|go-http|headless|lighthouse|pingdom|uptime|facebookexternalhit|whatsapp/i', $browser)) {
         return;
     }
-    $kennung = substr(hash_hmac('sha256', date('Y-m-d') . '|' . ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . $browser, (string)($GLOBALS['env_rpc_authcode'] ?? '')), 0, 16);
+    $kennung = substr(hash_hmac('sha256', date('Y-m-d') . '|' . (getClientIp() ?? '') . '|' . $browser, (string)($GLOBALS['env_rpc_authcode'] ?? '')), 0, 16);
     mysqli_execute_query(
         $GLOBALS['dbi'],
         "INSERT INTO ls_besuch (zeit, seite, quelle, kampagne, detail, besucher, bekannt) VALUES (NOW(), ?, ?, ?, ?, ?, ?)",

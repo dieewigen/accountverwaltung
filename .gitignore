@@ -1,6 +1,9 @@
 .user.ini
-ourdetool/user/
-ourdetool/logs/
-ourdetool/.ht_csrf_secret
+html/ourdetool/user/
+html/ourdetool/logs/
+html/ourdetool/.ht_csrf_secret
 loginsystem.code-workspace
-inc/env.inc.php
+.web.env
+.env
+.htaccess
+.idea

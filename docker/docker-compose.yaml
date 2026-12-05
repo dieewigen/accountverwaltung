@@ -1,0 +1,67 @@
+version: '3.8'
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: login_php_app
+    restart: always
+    ports:
+      - "127.0.0.1:9080:80"
+    volumes:
+      - ../html:/var/www/html
+      - ../cron:/var/cron
+      - /var/log/login/:/var/log
+    env_file:
+      - .web.env
+    environment:
+      - TZ=Europe/Berlin
+      - APACHE_DOCUMENT_ROOT=/var/www/html
+    networks:
+      - app-network
+    depends_on:
+      - mariadb
+      - mariadb-logging
+
+  mariadb:
+    image: mariadb:13-resolute
+    container_name: login_database_server
+    restart: unless-stopped
+    networks:
+      - app-network
+    ports:
+      - "127.0.0.1:3308:3306"
+    environment:
+      TZ: Europe/Berlin
+      MARIADB_ROOT_PASSWORD: ${DB_LOGIN_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${DB_LOGIN_NAME}
+      MARIADB_USER: ${DB_LOGIN_USER}
+      MARIADB_PASSWORD: ${DB_LOGIN_PASSWORD}
+    volumes:
+      - mariadb_data:/var/lib/mysql
+
+  mariadb-logging:
+    image: mariadb:13-resolute
+    container_name: loggin_database_server
+    restart: unless-stopped
+    networks:
+      - app-network
+    ports:
+      - "127.0.0.1:3307:3306"
+    environment:
+      TZ: Europe/Berlin
+      MARIADB_ROOT_PASSWORD: ${DB_LOG_ROOT_PASSWORD}
+      MARIADB_DATABASE: ${DB_LOG_NAME}
+      MARIADB_USER: ${DB_LOG_USER}
+      MARIADB_PASSWORD: ${DB_LOG_PASSWORD}
+    volumes:
+      - mariadb_logging_data:/var/lib/mysql
+
+networks:
+  app-network:
+    external: true
+
+volumes:
+  mariadb_data:
+  mariadb_logging_data:
